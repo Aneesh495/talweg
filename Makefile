@@ -56,7 +56,8 @@ $(TARGET_LIB): $(OBJ_C) $(OBJ_ATS)
 $(TARGET_CLI): $(OBJ_CLI) $(TARGET_LIB) | dirs
 	$(CC) $(CFLAGS) $(OBJ_CLI) $(TARGET_LIB) -o $@ -lpthread
 
-test: dirs $(TARGET_LIB) $(TEST_BINS)
+# The Python integration tests invoke the CLI directly.
+test: $(TARGET_CLI) $(TEST_BINS)
 	@echo "=== Running C Unit Tests ==="
 	@for t in $(TEST_BINS); do \
 		echo "Running $$t..."; \

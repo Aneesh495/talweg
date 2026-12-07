@@ -20,7 +20,7 @@ static void print_usage(const char *prog) {
     printf("  bench        Run high-throughput synthetic block I/O benchmarks\n");
     printf("  crash-drill  Execute Monte Carlo power-cut recovery verification\n");
     printf("  version      Display version and build metadata\n\n");
-    printf("Run '%s <subcommand> --help' for details on a specific command.\n", prog);
+    printf("Run '%s --help' or '%s <subcommand> --help' to show this command list.\n", prog, prog);
 }
 
 static int cmd_serve_entry(int argc, char **argv) {
@@ -83,6 +83,19 @@ int main(int argc, char **argv) {
     }
 
     const char *subcmd = argv[1];
+    if (argc == 2 && (strcmp(subcmd, "-h") == 0 || strcmp(subcmd, "--help") == 0 ||
+                      strcmp(subcmd, "help") == 0)) {
+        print_usage(argv[0]);
+        return 0;
+    }
+    if (argc == 3 && (strcmp(argv[2], "-h") == 0 || strcmp(argv[2], "--help") == 0) &&
+        (strcmp(subcmd, "format") == 0 || strcmp(subcmd, "serve") == 0 ||
+         strcmp(subcmd, "inspect") == 0 || strcmp(subcmd, "heatmap") == 0 ||
+         strcmp(subcmd, "bench") == 0 || strcmp(subcmd, "crash-drill") == 0 ||
+         strcmp(subcmd, "version") == 0)) {
+        print_usage(argv[0]);
+        return 0;
+    }
     int sub_argc = argc - 2;
     char **sub_argv = argv + 2;
 

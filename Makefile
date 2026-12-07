@@ -75,4 +75,4 @@ check-em-dash:
 	@python3 tools/lint_no_em_dash.py
 
 clean:
-	rm -rf $(BIN_DIR) $(BUILD_DIR) *.flash *.journal *.sock
+	rm -rf $(BIN_DIR) $(BUILD_DIR)

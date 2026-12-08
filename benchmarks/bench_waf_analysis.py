@@ -52,15 +52,16 @@ def send_cmd(s, cmd, lba=0, payload=b""):
         resp_payload = recv_exact(s, payload_len)
     return status, resp_payload
 
-def sample_zipfian(n, theta):
-    """Generate a Zipfian distributed integer in [0, n - 1]."""
-    alpha = 1.0 / (1.0 - theta)
-    eta = (1.0 - math.pow(2.0 / n, 1.0 - theta)) / (1.0 - (math.zeta(theta) if hasattr(math, "zeta") else 1.6449))
-    u = random.random()
-    uz = u * 1.0
-    if uz < 1.0:
-        return 0
-    return min(n - 1, int(n * math.pow(eta * u - eta + 1.0, alpha)))
+def zipfian_cumulative_weights(n, theta):
+    """Build cumulative rank weights for the finite Zipf distribution."""
+    if n <= 0 or not math.isfinite(theta) or theta < 0:
+        raise ValueError("Zipf workload needs a positive working set and a finite nonnegative theta")
+    weights = []
+    total = 0.0
+    for rank in range(1, n + 1):
+        total += rank ** -theta
+        weights.append(total)
+    return weights
 
 def run_waf_sweep(workload_path, output_json=None):
     with open(workload_path, "r") as f:
@@ -72,6 +73,10 @@ def run_waf_sweep(workload_path, output_json=None):
     working_lbas = wl.get("working_set_lbas", 1024)
     op_sweep = wl.get("overprovisioning_sweep", [0.07, 0.14, 0.28])
 
+    zipf_weights = (
+        zipfian_cumulative_weights(working_lbas, wl.get("theta", 0.99))
+        if dist == "zipfian" else None
+    )
     results = []
     socket_path = "/tmp/talweg_bench_waf.sock"
     media_path = "bench_waf.flash"
@@ -127,8 +132,8 @@ def run_waf_sweep(workload_path, output_json=None):
                 for i in range(ops):
                     if dist == "sequential":
                         lba = i % working_lbas
-                    elif dist == "zipfian":
-                        lba = sample_zipfian(working_lbas, wl.get("theta", 0.99))
+                    elif zipf_weights is not None:
+                        lba = random.choices(range(working_lbas), cum_weights=zipf_weights, k=1)[0]
                     else:
                         lba = random.randint(0, working_lbas - 1)
 

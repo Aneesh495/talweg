@@ -10,7 +10,7 @@ import socket
 import struct
 import time
 import os
-import shutil
+import tempfile
 
 TALWEG_PROTO_MAGIC = 0x54574750
 
@@ -26,38 +26,34 @@ HDR_FORMAT = "<IHHQIIiII"
 HDR_SIZE = struct.calcsize(HDR_FORMAT)
 
 class TalwegIntegrationTest(unittest.TestCase):
-    socket_path = "/tmp/talweg_integ_test.sock"
-    media_path = "test_integ.flash"
-    server_proc = None
-
     @classmethod
     def setUpClass(cls):
-        # Format media image
+        work = tempfile.TemporaryDirectory(prefix="talweg-io-")
+        cls.addClassCleanup(work.cleanup)
+        cls.socket_path = os.path.join(work.name, "io.sock")
+        cls.media_path = os.path.join(work.name, "io.flash")
+
         subprocess.run(["./bin/talweg", "format", "--output", cls.media_path, "--blocks", "128", "--pages", "64"],
                        check=True, stdout=subprocess.DEVNULL)
-        if os.path.exists(cls.socket_path):
-            os.unlink(cls.socket_path)
-
-        # Launch server daemon
-        cls.server_proc = subprocess.Popen(["./bin/talweg", "serve", "--socket", cls.socket_path, "--media", cls.media_path],
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        # Wait for socket
+        server = subprocess.Popen(["./bin/talweg", "serve", "--socket", cls.socket_path, "--media", cls.media_path],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.addClassCleanup(cls._stop_server, server)
         for _ in range(50):
             if os.path.exists(cls.socket_path):
-                break
+                return
+            if server.poll() is not None:
+                raise RuntimeError(f"Talweg server exited during setup: {server.returncode}")
             time.sleep(0.05)
+        raise RuntimeError("Talweg server did not create its socket")
 
-    @classmethod
-    def tearDownClass(cls):
-        if cls.server_proc:
-            cls.server_proc.terminate()
-            cls.server_proc.wait()
-        for f in [cls.socket_path, cls.media_path]:
-            if os.path.exists(f):
-                try:
-                    os.unlink(f)
-                except OSError:
-                    pass
+    @staticmethod
+    def _stop_server(server):
+        server.terminate()
+        try:
+            server.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
 
     def _recv_exact(self, s, n):
         buf = b""

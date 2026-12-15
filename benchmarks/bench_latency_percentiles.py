@@ -97,6 +97,10 @@ def main():
     parser.add_argument("--ratio", type=float, default=0.70, help="Write operation ratio (0.0 to 1.0)")
     parser.add_argument("--output", help="Optional output JSON report")
     args = parser.parse_args()
+    if args.ops <= 0:
+        parser.error("--ops must be positive")
+    if not 0.0 <= args.ratio <= 1.0:
+        parser.error("--ratio must be between 0 and 1")
 
     socket_path = "/tmp/talweg_latency_bench.sock"
     media_path = "latency_bench.flash"

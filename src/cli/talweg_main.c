@@ -16,7 +16,7 @@ static void print_usage(const char *prog) {
     printf("  format       Format raw flash media storage image\n");
     printf("  serve        Launch Talweg storage daemon server\n");
     printf("  inspect      Query live controller status and wear metrics\n");
-    printf("  heatmap      Render ANSI block wear leveling terminal map\n");
+    printf("  heatmap      Show live aggregate wear and an illustrative ANSI preview\n");
     printf("  bench        Run high-throughput synthetic block I/O benchmarks\n");
     printf("  crash-drill  Execute Monte Carlo power-cut recovery verification\n");
     printf("  version      Display version and build metadata\n\n");

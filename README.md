@@ -263,28 +263,13 @@ Inspect live controller statistics:
 ./bin/talweg inspect --socket /tmp/talweg.sock
 ```
 
-Visualize block erase endurance across physical flash blocks in full ANSI color:
+Show live minimum/maximum erase counts and wear delta beside an illustrative ANSI grid:
 ```bash
 ./bin/talweg heatmap --socket /tmp/talweg.sock
 ```
 
-```
-====================================================
- Talweg Physical Flash Block Wear Heatmap Visualizer
-====================================================
-Endurance Scale: [0: Fresh (Green)] -> [1000+: High Wear (Red)]
-Blocks: 256 total, 16 per row
-
-  [  12] [  12] [  11] [  13] [  12] [  12] [  14] [  11] [  12] [  12] [  13] [  12] [  11] [  12] [  13] [  12]
-  [  12] [  11] [  12] [  13] [  12] [  12] [  11] [  12] [  13] [  12] [  12] [  11] [  13] [  12] [  12] [  11]
-  ...
-Telemetry Summary:
-  Minimum Erase Count: 11 erases
-  Maximum Erase Count: 14 erases
-  Wear Delta (Delta):  3 erases (Bound: <= 16)
-  Endurance Status:    HEALTHY (Uniform Wear Distribution)
-====================================================
-```
+The daemon provides aggregate counters, not individual block erase counts. The grid
+is a preview, and its colors do not identify the location or health of physical blocks.
 
 ### 6. Run Monte Carlo Crash Drill
 Simulate catastrophic power failure mid-operation and verify forward journal replay:

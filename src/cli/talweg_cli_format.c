@@ -1,7 +1,19 @@
 #include "talweg_flash.h"
+#include <errno.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static int parse_u32(const char *text, uint32_t *value) {
+    if (*text < '0' || *text > '9') return 0;
+    char *end;
+    errno = 0;
+    uintmax_t parsed = strtoumax(text, &end, 10);
+    if (errno == ERANGE || *end != '\0' || parsed > UINT32_MAX) return 0;
+    *value = (uint32_t)parsed;
+    return 1;
+}
 
 int cmd_format(int argc, char **argv) {
     const char *out_path = "storage.flash";
@@ -16,14 +28,29 @@ int cmd_format(int argc, char **argv) {
     uint32_t user_lba = 0;
 
     for (int i = 0; i < argc; i++) {
-        if (strcmp(argv[i], "--output") == 0 && i + 1 < argc) {
-            out_path = argv[++i];
-        } else if (strcmp(argv[i], "--blocks") == 0 && i + 1 < argc) {
-            total_blocks = (uint32_t)atoi(argv[++i]);
-        } else if (strcmp(argv[i], "--pages") == 0 && i + 1 < argc) {
-            ppb = (uint32_t)atoi(argv[++i]);
-        } else if (strcmp(argv[i], "--user-lba") == 0 && i + 1 < argc) {
-            user_lba = (uint32_t)atoi(argv[++i]);
+        const char *option = argv[i];
+        uint32_t *value = NULL;
+        if (strcmp(option, "--blocks") == 0) {
+            value = &total_blocks;
+        } else if (strcmp(option, "--pages") == 0) {
+            value = &ppb;
+        } else if (strcmp(option, "--user-lba") == 0) {
+            value = &user_lba;
+        } else if (strcmp(option, "--output") != 0) {
+            fprintf(stderr, "Unknown format option: %s\n", option);
+            return 2;
+        }
+
+        if (i + 1 == argc || strncmp(argv[i + 1], "--", 2) == 0 || argv[i + 1][0] == '\0') {
+            fprintf(stderr, "Missing value for %s\n", option);
+            return 2;
+        }
+        const char *argument = argv[++i];
+        if (!value) {
+            out_path = argument;
+        } else if (!parse_u32(argument, value) || (value != &user_lba && *value == 0)) {
+            fprintf(stderr, "Invalid value for %s: %s\n", option, argument);
+            return 2;
         }
     }
 

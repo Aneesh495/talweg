@@ -128,5 +128,17 @@ class TalwegIntegrationTest(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertGreaterEqual(len(payload), 56)
 
+    def test_heatmap_distinguishes_preview_cells_from_controller_metrics(self):
+        result = subprocess.run(
+            ["./bin/talweg", "heatmap", "--socket", self.socket_path, "--blocks", "32"],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Illustrative layout only; no per-block erase data", result.stdout)
+        self.assertIn("Preview cells: 32", result.stdout)
+        self.assertIn("Live aggregate wear: Min Erase:", result.stdout)
+        self.assertNotIn("Total Blocks:", result.stdout)
+        self.assertNotIn("HEALTHY", result.stdout)
+
 if __name__ == '__main__':
     unittest.main()

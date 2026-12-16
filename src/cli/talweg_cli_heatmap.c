@@ -7,7 +7,6 @@
 #define ANSI_GREEN   "\033[32m"
 #define ANSI_YELLOW  "\033[33m"
 #define ANSI_RED     "\033[31m"
-#define ANSI_MAGENTA "\033[35m"
 #define ANSI_CYAN    "\033[36m"
 #define ANSI_GREY    "\033[90m"
 #define ANSI_BOLD    "\033[1m"
@@ -40,19 +39,20 @@ int cmd_heatmap(int argc, char **argv) {
         return 1;
     }
 
-    printf(ANSI_BOLD "=== Talweg Flash Block Wear Leveling & Endurance Heatmap ===\n" ANSI_RESET);
-    printf("Total Blocks: %u | Min Erase: %u | Max Erase: %u | Wear Delta: %u\n",
-           display_blocks, stats.min_erase, stats.max_erase, stats.wear_delta);
-    printf("Legend: " ANSI_GREY "[.]" ANSI_RESET " Free  "
-                     ANSI_GREEN "[=]" ANSI_RESET " Cold  "
-                     ANSI_YELLOW "[~]" ANSI_RESET " Warm  "
-                     ANSI_RED "[#]" ANSI_RESET " Hot   "
-                     ANSI_CYAN "[A]" ANSI_RESET " Active "
-                     ANSI_MAGENTA "[X]" ANSI_RESET " Bad\n\n");
+    printf(ANSI_BOLD "=== Talweg Wear Heatmap Preview ===\n" ANSI_RESET);
+    printf("Live aggregate wear: Min Erase: %u | Max Erase: %u | Wear Delta: %u\n",
+           stats.min_erase, stats.max_erase, stats.wear_delta);
+    printf("Illustrative layout only; no per-block erase data is available.\n");
+    printf("Preview cells: %u\n", display_blocks);
+    printf("Preview legend: " ANSI_GREY "[.]" ANSI_RESET " Free  "
+                             ANSI_GREEN "[=]" ANSI_RESET " Cold  "
+                             ANSI_YELLOW "[~]" ANSI_RESET " Warm  "
+                             ANSI_RED "[#]" ANSI_RESET " Hot   "
+                             ANSI_CYAN "[A]" ANSI_RESET " Active\n\n");
 
     uint32_t cols = 32;
     for (uint32_t i = 0; i < display_blocks; i++) {
-        /* Pseudo-visualization based on wear delta metrics */
+        /* Illustrative cells, not measured block states. */
         if (i == 0) {
             printf(ANSI_CYAN "[A]" ANSI_RESET);
         } else if (i < stats.free_blocks) {
@@ -66,7 +66,7 @@ int cmd_heatmap(int argc, char **argv) {
         }
 
         if ((i + 1) % cols == 0) {
-            printf("  (Block %u)\n", i);
+            printf("  (Preview cell %u)\n", i);
         }
     }
     printf("\n");

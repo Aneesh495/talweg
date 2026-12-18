@@ -1,4 +1,6 @@
 #include "talweg_ftl.h"
+#include <errno.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -51,8 +53,21 @@ static int cmd_serve_entry(int argc, char **argv) {
     talweg_flash_dev_t *dev = NULL;
     int rc = talweg_media_open(&dev, media_path, NULL);
     if (rc != TALWEG_OK) {
+        struct stat existing;
+        if (lstat(media_path, &existing) == 0 || errno != ENOENT) {
+            fprintf(stderr, "Fatal: Could not open %s (status %d); will not replace existing media.\n",
+                    media_path, rc);
+            return 1;
+        }
+
         printf("Media file '%s' not found. Creating new flash media...\n", media_path);
-        talweg_media_create(media_path, &geom);
+        /* Another process can claim this path after the check above. */
+        rc = talweg_media_create_new(media_path, &geom);
+        if (rc != TALWEG_OK) {
+            fprintf(stderr, "Fatal: Could not create new flash media at %s (status %d)\n",
+                    media_path, rc);
+            return 1;
+        }
         rc = talweg_media_open(&dev, media_path, NULL);
         if (rc != TALWEG_OK) {
             fprintf(stderr, "Fatal: Could not initialize flash media (status %d)\n", rc);

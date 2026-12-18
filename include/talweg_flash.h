@@ -28,6 +28,8 @@ typedef struct {
 } talweg_flash_dev_t;
 
 int talweg_media_create(const char *path, const talweg_geometry_t *geom);
+/* Create a fresh image without replacing a path that already exists. */
+int talweg_media_create_new(const char *path, const talweg_geometry_t *geom);
 int talweg_media_open(talweg_flash_dev_t **out_dev, const char *path, const talweg_geometry_t *geom);
 void talweg_media_close(talweg_flash_dev_t *dev);
 

@@ -18,14 +18,14 @@ typedef struct {
     uint32_t checksum;
 } talweg_media_hdr_t;
 
-int talweg_media_create(const char *path, const talweg_geometry_t *geom) {
+static int create_media(const char *path, const talweg_geometry_t *geom, int create_flags) {
     if (!path || !geom) return TALWEG_ERR_INVAL;
 
     size_t page_total = geom->page_size + geom->oob_size;
     size_t block_bytes = geom->pages_per_block * page_total;
     size_t total_bytes = sizeof(talweg_media_hdr_t) + (geom->total_blocks * block_bytes);
 
-    int fd = open(path, O_RDWR | O_CREAT | O_TRUNC, 0644);
+    int fd = open(path, O_RDWR | O_CREAT | create_flags, 0644);
     if (fd < 0) return TALWEG_ERR_MEDIA_IO;
 
     /* Write header */
@@ -62,6 +62,14 @@ int talweg_media_create(const char *path, const talweg_geometry_t *geom) {
     free(chunk);
     close(fd);
     return TALWEG_OK;
+}
+
+int talweg_media_create(const char *path, const talweg_geometry_t *geom) {
+    return create_media(path, geom, O_TRUNC);
+}
+
+int talweg_media_create_new(const char *path, const talweg_geometry_t *geom) {
+    return create_media(path, geom, O_EXCL);
 }
 
 int talweg_media_open(talweg_flash_dev_t **out_dev, const char *path, const talweg_geometry_t *geom) {

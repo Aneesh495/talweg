@@ -70,6 +70,8 @@ def run_waf_sweep(workload_path, output_json=None):
     name = wl.get("name", "Custom Workload")
     dist = wl.get("distribution", "uniform")
     ops = wl.get("total_operations", 3000)
+    if type(ops) is not int or ops <= 0:
+        raise ValueError("total_operations must be a positive integer")
     working_lbas = wl.get("working_set_lbas", 1024)
     op_sweep = wl.get("overprovisioning_sweep", [0.07, 0.14, 0.28])
 
@@ -193,7 +195,10 @@ def main():
         print(f"Error: Workload file not found: {args.workload}")
         sys.exit(1)
 
-    run_waf_sweep(args.workload, args.output)
+    try:
+        run_waf_sweep(args.workload, args.output)
+    except ValueError as error:
+        parser.error(str(error))
 
 if __name__ == "__main__":
     main()

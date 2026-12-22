@@ -48,6 +48,8 @@ def send_cmd(s, cmd, lba=0, payload=b""):
     resp_payload = b""
     if payload_len > 0:
         resp_payload = recv_exact(s, payload_len)
+        if len(resp_payload) != payload_len:
+            return -1, b""
     return status, resp_payload
 
 def calculate_percentiles(latencies_us):

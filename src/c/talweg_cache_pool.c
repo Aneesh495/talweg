@@ -126,9 +126,11 @@ int talweg_cache_pool_unpin(talweg_cache_pool_t *pool, talweg_lba_t lba, bool ma
     pthread_mutex_lock(&pool->lock);
     for (uint32_t i = 0; i < pool->cfg.capacity_pages; i++) {
         if (pool->entries[i].is_valid && pool->entries[i].lba == lba) {
-            if (pool->entries[i].pin_count > 0) {
-                pool->entries[i].pin_count--;
+            if (pool->entries[i].pin_count == 0) {
+                pthread_mutex_unlock(&pool->lock);
+                return TALWEG_ERR_INVAL;
             }
+            pool->entries[i].pin_count--;
             if (mark_dirty) {
                 pool->entries[i].is_dirty = true;
             }

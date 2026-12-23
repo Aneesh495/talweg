@@ -19,6 +19,7 @@ int talweg_cache_pool_init(talweg_cache_pool_t **out_pool, const talweg_cache_cf
 void talweg_cache_pool_destroy(talweg_cache_pool_t *pool);
 
 int talweg_cache_pool_pin(talweg_cache_pool_t *pool, talweg_lba_t lba, void **out_buf);
+/* Each successful pin requires one unpin; extra releases return ERR_INVAL. */
 int talweg_cache_pool_unpin(talweg_cache_pool_t *pool, talweg_lba_t lba, bool mark_dirty);
 int talweg_cache_pool_evict(talweg_cache_pool_t *pool, talweg_lba_t *out_lba, void **out_buf, bool *out_is_dirty);
 void talweg_cache_pool_invalidate(talweg_cache_pool_t *pool, talweg_lba_t lba);

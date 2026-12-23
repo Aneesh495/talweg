@@ -50,6 +50,15 @@ int main(void) {
     talweg_cache_pool_unpin(pool, 40, false);
     talweg_cache_pool_unpin(pool, 50, false);
 
+    /* A release without a matching pin must not claim success. */
+    assert(talweg_cache_pool_unpin(pool, 20, true) == TALWEG_ERR_INVAL);
+    assert(talweg_cache_pool_unpin(pool, 999, false) == TALWEG_ERR_NOT_FOUND);
+    void *again = NULL;
+    assert(talweg_cache_pool_pin(pool, 20, &again) == TALWEG_OK);
+    assert(again == buf2);
+    assert(talweg_cache_pool_unpin(pool, 20, false) == TALWEG_OK);
+    assert(talweg_cache_pool_unpin(pool, 20, false) == TALWEG_ERR_INVAL);
+
     talweg_cache_pool_destroy(pool);
     printf("PASS: All cache pool pinning and safety tests passed.\n");
     return 0;

@@ -22,6 +22,7 @@ int talweg_cache_pool_pin(talweg_cache_pool_t *pool, talweg_lba_t lba, void **ou
 /* Each successful pin requires one unpin; extra releases return ERR_INVAL. */
 int talweg_cache_pool_unpin(talweg_cache_pool_t *pool, talweg_lba_t lba, bool mark_dirty);
 int talweg_cache_pool_evict(talweg_cache_pool_t *pool, talweg_lba_t *out_lba, void **out_buf, bool *out_is_dirty);
+/* Pinned invalidation defers reuse until the last unpin; new pins fail. */
 void talweg_cache_pool_invalidate(talweg_cache_pool_t *pool, talweg_lba_t lba);
 
 uint64_t talweg_cache_pool_hits(talweg_cache_pool_t *pool);

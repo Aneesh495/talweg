@@ -8,6 +8,7 @@ typedef struct {
     uint32_t pin_count;
     bool is_dirty;
     bool is_valid;
+    bool invalidating;
     uint64_t access_seq;
 } cache_entry_t;
 
@@ -77,6 +78,11 @@ int talweg_cache_pool_pin(talweg_cache_pool_t *pool, talweg_lba_t lba, void **ou
     /* Check for cache hit */
     for (uint32_t i = 0; i < pool->cfg.capacity_pages; i++) {
         if (pool->entries[i].is_valid && pool->entries[i].lba == lba) {
+            if (pool->entries[i].invalidating) {
+                *out_buf = NULL;
+                pthread_mutex_unlock(&pool->lock);
+                return TALWEG_ERR_INVAL;
+            }
             pool->hits++;
             pool->entries[i].pin_count++;
             pool->entries[i].access_seq = ++pool->access_clock;
@@ -111,6 +117,7 @@ int talweg_cache_pool_pin(talweg_cache_pool_t *pool, talweg_lba_t lba, void **ou
     cache_entry_t *e = &pool->entries[victim];
     e->lba = lba;
     e->is_valid = true;
+    e->invalidating = false;
     e->is_dirty = false;
     e->pin_count = 1;
     e->access_seq = ++pool->access_clock;
@@ -131,7 +138,11 @@ int talweg_cache_pool_unpin(talweg_cache_pool_t *pool, talweg_lba_t lba, bool ma
                 return TALWEG_ERR_INVAL;
             }
             pool->entries[i].pin_count--;
-            if (mark_dirty) {
+            if (pool->entries[i].invalidating && pool->entries[i].pin_count == 0) {
+                pool->entries[i].is_valid = false;
+                pool->entries[i].invalidating = false;
+                pool->entries[i].is_dirty = false;
+            } else if (mark_dirty) {
                 pool->entries[i].is_dirty = true;
             }
             pthread_mutex_unlock(&pool->lock);
@@ -147,9 +158,12 @@ void talweg_cache_pool_invalidate(talweg_cache_pool_t *pool, talweg_lba_t lba) {
     pthread_mutex_lock(&pool->lock);
     for (uint32_t i = 0; i < pool->cfg.capacity_pages; i++) {
         if (pool->entries[i].is_valid && pool->entries[i].lba == lba) {
-            pool->entries[i].is_valid = false;
-            pool->entries[i].is_dirty = false;
-            pool->entries[i].pin_count = 0;
+            if (pool->entries[i].pin_count != 0) {
+                pool->entries[i].invalidating = true;
+            } else {
+                pool->entries[i].is_valid = false;
+                pool->entries[i].is_dirty = false;
+            }
             break;
         }
     }

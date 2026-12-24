@@ -20,6 +20,7 @@ typedef struct {
     uint32_t pin_count;
     bool is_dirty;
     bool is_valid;
+    bool invalidating;
     uint64_t last_access;
 } talweg_cache_frame_t;
 
@@ -105,7 +106,7 @@ int talweg_c_cache_lookup(void *p, uint32_t lba) {
     talweg_ats_cache_t *c = (talweg_ats_cache_t *)p;
     if (!c) return -1;
     for (uint32_t i = 0; i < c->capacity; i++) {
-        if (c->frames[i].is_valid && c->frames[i].lba == lba) {
+        if (c->frames[i].is_valid && !c->frames[i].invalidating && c->frames[i].lba == lba) {
             c->hits++;
             c->frames[i].last_access = ++c->access_clock;
             return (int)i;
@@ -122,6 +123,10 @@ int talweg_c_cache_pin(void *p, uint32_t lba, void **out_buf) {
     /* Check if already present */
     for (uint32_t i = 0; i < c->capacity; i++) {
         if (c->frames[i].is_valid && c->frames[i].lba == lba) {
+            if (c->frames[i].invalidating) {
+                *out_buf = NULL;
+                return TALWEG_ERR_INVAL;
+            }
             c->hits++;
             c->frames[i].pin_count++;
             c->frames[i].last_access = ++c->access_clock;
@@ -158,6 +163,7 @@ int talweg_c_cache_pin(void *p, uint32_t lba, void **out_buf) {
 
     f->lba = lba;
     f->is_valid = true;
+    f->invalidating = false;
     f->is_dirty = false;
     f->pin_count = 1;
     f->last_access = ++c->access_clock;
@@ -172,10 +178,14 @@ int talweg_c_cache_unpin(void *p, uint32_t lba, bool is_dirty) {
 
     for (uint32_t i = 0; i < c->capacity; i++) {
         if (c->frames[i].is_valid && c->frames[i].lba == lba) {
-            if (c->frames[i].pin_count > 0) {
-                c->frames[i].pin_count--;
-            }
-            if (is_dirty && !c->frames[i].is_dirty) {
+            if (c->frames[i].pin_count == 0) return TALWEG_ERR_INVAL;
+            c->frames[i].pin_count--;
+            if (c->frames[i].invalidating && c->frames[i].pin_count == 0) {
+                if (c->frames[i].is_dirty && c->dirty_count > 0) c->dirty_count--;
+                c->frames[i].is_valid = false;
+                c->frames[i].invalidating = false;
+                c->frames[i].is_dirty = false;
+            } else if (is_dirty && !c->frames[i].is_dirty) {
                 c->frames[i].is_dirty = true;
                 c->dirty_count++;
             }
@@ -205,12 +215,13 @@ void talweg_c_cache_invalidate(void *p, uint32_t lba) {
     if (!c) return;
     for (uint32_t i = 0; i < c->capacity; i++) {
         if (c->frames[i].is_valid && c->frames[i].lba == lba) {
-            if (c->frames[i].is_dirty && c->dirty_count > 0) {
-                c->dirty_count--;
+            if (c->frames[i].pin_count != 0) {
+                c->frames[i].invalidating = true;
+            } else {
+                if (c->frames[i].is_dirty && c->dirty_count > 0) c->dirty_count--;
+                c->frames[i].is_valid = false;
+                c->frames[i].is_dirty = false;
             }
-            c->frames[i].is_valid = false;
-            c->frames[i].is_dirty = false;
-            c->frames[i].pin_count = 0;
             break;
         }
     }

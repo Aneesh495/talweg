@@ -4,7 +4,47 @@
 #include <string.h>
 #include <assert.h>
 
+extern void *talweg_c_cache_create(uint32_t cap, uint32_t ps);
+extern void talweg_c_cache_destroy(void *p);
+extern int talweg_c_cache_pin(void *p, uint32_t lba, void **out_buf);
+extern int talweg_c_cache_unpin(void *p, uint32_t lba, bool dirty);
+extern void talweg_c_cache_invalidate(void *p, uint32_t lba);
+
+static void test_invalidate_pinned(void) {
+    talweg_cache_cfg_t cfg = {1, 16};
+    talweg_cache_pool_t *p = NULL;
+    void *a = NULL, *b = NULL;
+    assert(talweg_cache_pool_init(&p, &cfg) == TALWEG_OK);
+    assert(talweg_cache_pool_pin(p, 10, &a) == TALWEG_OK);
+    assert(talweg_cache_pool_pin(p, 10, &b) == TALWEG_OK);
+    assert(a == b);
+    talweg_cache_pool_invalidate(p, 10);
+    assert(talweg_cache_pool_pin(p, 20, &b) == TALWEG_ERR_NOMEM && b == NULL);
+    assert(talweg_cache_pool_pin(p, 10, &b) == TALWEG_ERR_INVAL && b == NULL);
+    assert(talweg_cache_pool_unpin(p, 10, false) == TALWEG_OK);
+    assert(talweg_cache_pool_pin(p, 20, &b) == TALWEG_ERR_NOMEM);
+    assert(talweg_cache_pool_unpin(p, 10, false) == TALWEG_OK);
+    assert(talweg_cache_pool_pin(p, 20, &b) == TALWEG_OK);
+    assert(talweg_cache_pool_unpin(p, 20, false) == TALWEG_OK);
+    talweg_cache_pool_destroy(p);
+
+    void *ats = talweg_c_cache_create(1, 16);
+    assert(ats);
+    assert(talweg_c_cache_pin(ats, 10, &a) == TALWEG_OK);
+    assert(talweg_c_cache_pin(ats, 10, &b) == TALWEG_OK);
+    talweg_c_cache_invalidate(ats, 10);
+    assert(talweg_c_cache_pin(ats, 20, &b) == TALWEG_ERR_NOMEM && b == NULL);
+    assert(talweg_c_cache_pin(ats, 10, &b) == TALWEG_ERR_INVAL && b == NULL);
+    assert(talweg_c_cache_unpin(ats, 10, false) == TALWEG_OK);
+    assert(talweg_c_cache_pin(ats, 20, &b) == TALWEG_ERR_NOMEM);
+    assert(talweg_c_cache_unpin(ats, 10, false) == TALWEG_OK);
+    assert(talweg_c_cache_pin(ats, 20, &b) == TALWEG_OK);
+    assert(talweg_c_cache_unpin(ats, 20, false) == TALWEG_OK);
+    talweg_c_cache_destroy(ats);
+}
+
 int main(void) {
+    test_invalidate_pinned();
     printf("=== Test: Page Buffer Cache Pool Pinning & LRU ===\n");
 
     talweg_cache_cfg_t cfg;

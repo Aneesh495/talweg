@@ -74,9 +74,21 @@ def run_waf_sweep(workload_path, output_json=None):
         raise ValueError("total_operations must be a positive integer")
     working_lbas = wl.get("working_set_lbas", 1024)
     op_sweep = wl.get("overprovisioning_sweep", [0.07, 0.14, 0.28])
+    if type(working_lbas) is not int or working_lbas <= 0:
+        raise ValueError("working_set_lbas must be a positive integer")
+    if dist not in ("uniform", "sequential", "zipfian"):
+        raise ValueError("distribution must be uniform, sequential, or zipfian")
+    if not isinstance(op_sweep, list) or not op_sweep or any(
+        type(ratio) not in (int, float) or not math.isfinite(ratio) or ratio < 0
+        for ratio in op_sweep
+    ):
+        raise ValueError("overprovisioning_sweep must list finite nonnegative ratios")
+    theta = wl.get("theta", 0.99)
+    if dist == "zipfian" and (type(theta) not in (int, float) or not math.isfinite(theta) or theta < 0):
+        raise ValueError("theta must be finite and nonnegative for a Zipf workload")
 
     zipf_weights = (
-        zipfian_cumulative_weights(working_lbas, wl.get("theta", 0.99))
+        zipfian_cumulative_weights(working_lbas, theta)
         if dist == "zipfian" else None
     )
     results = []

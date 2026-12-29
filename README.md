@@ -22,14 +22,14 @@
 
 ## Overview
 
-**Talweg** is a production-grade, formally verified solid-state storage controller and Flash Translation Layer (FTL). Developed primarily in **ATS2 (Applied Type System - Postiats 0.4.2)** with dependent types and linear resource capabilities, Talweg eliminates entire classes of storage systems defects at compile time:
+**Talweg** is an offline virtual flash and Flash Translation Layer (FTL) research simulator. Its ATS2 (Postiats 0.4.2) interfaces model geometry and linear resource capabilities, with C storage and host glue. The following are design goals and model invariants, not a guarantee of production hardware correctness:
 - Zero out-of-bounds page or block addressing through static coordinate bounds sorting.
 - Zero double-programming of physical flash pages through unforgeable linear state machine capabilities (`ERASED -> PROGRAMMED -> INVALID`).
 - Zero buffer cache frame leakage or dangling pointer dereferences via linear-pinned view-types.
 - Bounded endurance degradation through a dual-heap wear-leveling engine enforcing $|EC_{\max} - EC_{\min}| \le \Delta_{\text{thresh}}$.
 - Crash consistency under catastrophic power failure (SIGKILL) via a write-ahead journal and physical flash Out-of-Band (OOB) forward replay scanner.
 
-The core FTL algorithms and formal invariant proofs are implemented in ATS2, compiling to zero-cost, dependency-free C17. Host communication is mediated by a high-throughput binary IPC daemon over Unix Domain Sockets, supporting pipelined 4 KiB block operations with sub-25 microsecond response times.
+The GC decision and exact rational ordering now run in ATS2; C owns scalar state storage and the host/media glue. Other subsystem invariants need separate implementation-level evidence. Host communication is mediated by a high-throughput binary IPC daemon over Unix Domain Sockets, supporting pipelined 4 KiB block operations with sub-25 microsecond response times.
 
 ---
 
@@ -117,7 +117,7 @@ All host writes are logged out-of-place to an append-only active block. Supersed
 
 $$S(b) = \frac{(1 - u(b)) \cdot \text{age}(b)}{1 + u(b)}$$
 
-weighting valid page utilization $u(b)$ against elapsed block age to prevent the premature compaction of cold blocks and minimize Write Amplification ($WAF \le 1.15$ on skewed workloads).
+weighting valid page utilization $u(b)$ against elapsed block age. The simulator compares checked rational scores without a cross-product overflow or a floating-point tie. See [the actual GC policy contract](docs/GC_SELECTION.md) for fallback and numeric bounds; the ranking alone does not prove safe reclamation or a WAF guarantee.
 
 ### 4. Wear-Leveling Shannon Entropy Verification
 To quantify wear uniformity, Talweg evaluates the Shannon wear entropy $H(E) = -\sum p_i \log_2(p_i)$ across all erase blocks. Under continuous Pareto-skewed writes (80% of writes to 20% of addresses), Talweg maintains:

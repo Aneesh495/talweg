@@ -23,3 +23,6 @@ fun gc_engine_get_valid_count (gc: !gc_engine_vtype, blk: uint): uint = "mac#tal
 fun gc_engine_select_victim (gc: !gc_engine_vtype): uint = "mac#talweg_ats_gc_engine_select_victim"
 fun gc_engine_reset_block (gc: !gc_engine_vtype, blk: uint): void = "mac#talweg_ats_gc_engine_reset_block"
 fun gc_engine_set_policy (gc: !gc_engine_vtype, policy: int): void = "mac#talweg_ats_gc_engine_set_policy"
+
+(* Exact ordering of checked nonnegative fractions; -2 for zero divisor. *)
+fun gc_compare_fractions (a: ullint, b: ullint, c: ullint, d: ullint): int = "mac#talweg_ats_gc_compare_fractions"

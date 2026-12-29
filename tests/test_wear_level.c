@@ -58,7 +58,7 @@ static void check_transitions(void) {
     assert(talweg_ats_wear_tracker_get_wear_delta(NULL) == 0);
     assert(!talweg_ats_wear_tracker_needs_static_rebalance(NULL));
     assert(talweg_ats_wear_tracker_find_cold_candidate(NULL) == TALWEG_INVALID_BLOCK);
-    puts("PASS: 16384 literal wear transitions across 128 virtual geometries.");
+    puts("PASS: 16384 literal wear transitions across 128 virtual scenarios.");
 }
 
 int main(void) {

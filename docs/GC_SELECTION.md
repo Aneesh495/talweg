@@ -51,3 +51,18 @@ The native wear test compares 16,384 seeded transitions against an independent
 literal histogram scan, including tied minima, one-block geometries and
 invalid block indices. These tests cover bounded simulated events, not a
 machine-checked proof over arbitrary state or a physical device guarantee.
+
+## Combined finite scenario witness
+
+The standard test target discovers `tests/test_gc_wear_replay.c`. It drives
+both compiled ATS engines through 128 seeded, 256-step sequences. The
+independent oracle tracks literal page states, modification times and an
+erase-count histogram and compares all three rankings, counters, extrema,
+cold ties and rebalance decisions at every step. A virtual reset is applied
+only where the oracle says there are no live pages and at least one invalid
+page; all other reset attempts retain the virtual state.
+
+The fixed witness produced 7,326 programs, 3,324 invalidations, 520 virtual
+resets and 7,431 retained candidates across 32,768 steps. These are synthetic
+component-level scenario counts, not measured device reliability or proof
+of whole-controller recovery. No device or service is opened by this test.

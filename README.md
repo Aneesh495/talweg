@@ -235,6 +235,24 @@ make all
 ```
 This compiles the ATS formal specifications (`patsopt`), compiles all C17 acceleration components, builds the static library `build/libtalweg.a`, and links the unified CLI binary `bin/talweg`.
 
+### Offline policy preview (no storage image required)
+
+```bash
+./bin/talweg policy-preview 2 3 1 program:0 invalidate:0 \
+  program:1 program:1 program:1 invalidate:1 invalidate:1
+```
+
+This invokes the compiled ATS2 decision and wear engines on an entirely
+synthetic event stream. The JSON receipt shows every block's occupancy and
+age, all three GC rankings and the wear extrema. In this example greedy
+ranks block 1 while cost-benefit ranks older block 0. The CAT option retains
+the current cost-benefit formula. A ranking is not permission to erase
+anything; an explicit synthetic erase is accepted only when there are
+invalid pages and no live pages. No image, daemon, socket or physical
+storage device is opened by this command. See the
+[preview contract](docs/GC_SELECTION.md#offline-policy-preview)
+for bounds, fallback behavior and independent replay checks.
+
 ### 2. Format Flash Media Image
 Format a 256-block flash storage device with 64 pages per block (4 KiB payload + 128 B OOB):
 ```bash

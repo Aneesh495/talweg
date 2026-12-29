@@ -29,7 +29,7 @@
 - Bounded endurance degradation through a dual-heap wear-leveling engine enforcing $|EC_{\max} - EC_{\min}| \le \Delta_{\text{thresh}}$.
 - Crash consistency under catastrophic power failure (SIGKILL) via a write-ahead journal and physical flash Out-of-Band (OOB) forward replay scanner.
 
-The GC decision and exact rational ordering now run in ATS2; C owns scalar state storage and the host/media glue. Other subsystem invariants need separate implementation-level evidence. Host communication is mediated by a high-throughput binary IPC daemon over Unix Domain Sockets, supporting pipelined 4 KiB block operations with sub-25 microsecond response times.
+The GC decision, exact rational ordering, and virtual wear transitions now run in ATS2; C owns scalar state storage and the host/media glue. Other subsystem invariants need separate implementation-level evidence. Host communication is mediated by a high-throughput binary IPC daemon over Unix Domain Sockets, supporting pipelined 4 KiB block operations with sub-25 microsecond response times.
 
 ---
 

@@ -66,3 +66,35 @@ The fixed witness produced 7,326 programs, 3,324 invalidations, 520 virtual
 resets and 7,431 retained candidates across 32,768 steps. These are synthetic
 component-level scenario counts, not measured device reliability or proof
 of whole-controller recovery. No device or service is opened by this test.
+
+## Offline policy preview
+
+`talweg policy-preview BLOCKS PAGES THRESHOLD [program:B|invalidate:B|erase:B ...]`
+starts from empty virtual blocks. The input domain is 1 to 64 blocks, 1 to
+4096 pages per block, a rebalance threshold from 1 to 4096, and at most
+4096 events. Block identifiers are zero-based unsigned decimal integers.
+There is no media path or socket option.
+
+The ATS2 event validator uses the same native GC occupancy storage and wear
+tracker as the simulator. It rejects a program on a full block, invalidation
+with no live page, and an erase unless no live pages remain and at least
+one invalid page exists. A rejected event never returns a partial JSON
+receipt. Accepted events affect only in-memory synthetic counters. The
+preview does not migrate actual pages, authorize hardware erasure, or
+predict physical lifetime.
+
+The schema `talweg-policy-preview-v1` reports per-block valid, invalid and
+free counts, logical ages and erase counts; the three rankings, an
+explicit `has_invalid_pages` flag, and wear minimum, maximum, delta,
+cold candidate and threshold result. A legacy last-block fallback may
+still appear when the flag is false. CAT intentionally shares the current
+cost-benefit selection. All results are deterministic for identical inputs.
+
+The default make test target discovers the native state rejection test
+and Python CLI oracle. The latter independently tracks literal page slots,
+logical timestamps and exact rational scores over 128 seeded streams,
+explicitly checks a greedy/benefit divergence, maximum supported event and
+geometry bounds, tie/fallback behavior, byte-identical replays and malformed
+or invalid-state rejection. A sentinel file in an isolated working
+directory confirms that these preview runs do not create or change media.
+These bounded tests are not a universal proof of the controller.

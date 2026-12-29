@@ -9,6 +9,7 @@ extern int cmd_inspect(int argc, char **argv);
 extern int cmd_heatmap(int argc, char **argv);
 extern int cmd_bench(int argc, char **argv);
 extern int cmd_crash(int argc, char **argv);
+extern int cmd_policy_preview(int argc, char **argv);
 extern int talweg_server_run(talweg_ftl_t *ftl, const char *socket_path);
 
 static void print_usage(const char *prog) {
@@ -21,6 +22,7 @@ static void print_usage(const char *prog) {
     printf("  heatmap      Show live aggregate wear and an illustrative ANSI preview\n");
     printf("  bench        Run high-throughput synthetic block I/O benchmarks\n");
     printf("  crash-drill  Execute Monte Carlo power-cut recovery verification\n");
+    printf("  policy-preview  Replay bounded synthetic policies without media or sockets\n");
     printf("  version      Display version and build metadata\n\n");
     printf("Run '%s --help' or '%s <subcommand> --help' to show this command list.\n", prog, prog);
 }
@@ -126,6 +128,8 @@ int main(int argc, char **argv) {
         return cmd_bench(sub_argc, sub_argv);
     } else if (strcmp(subcmd, "crash-drill") == 0) {
         return cmd_crash(sub_argc, sub_argv);
+    } else if (strcmp(subcmd, "policy-preview") == 0) {
+        return cmd_policy_preview(sub_argc, sub_argv);
     } else if (strcmp(subcmd, "version") == 0 || strcmp(subcmd, "-v") == 0 || strcmp(subcmd, "--version") == 0) {
         printf("talweg v1.0.0 (ATS2-Postiats / C17 Core)\n");
         printf("High-Assurance Solid-State Storage Controller & FTL Firmware Engine\n");

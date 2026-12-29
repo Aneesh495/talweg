@@ -35,3 +35,19 @@ and compares 2,048 full-width rational pairs and 2,048 ties against a C
 128-bit arithmetic oracle. It also checks denominator rejection, exact
 legacy fallback, and rejects an intentionally over-capacity block. These are
 bounded correctness controls, not a proof of whole-controller safety.
+
+## Virtual wear policy
+
+The ATS wear tracker owns count transitions, cached extrema maintenance,
+inclusive rebalance thresholds and the first minimum-count block selection.
+The C boundary allocates the virtual counter array and performs scalar loads
+and stores; the existing public tracker API remains unchanged. A zero
+configured threshold retains the existing default of 32. Out-of-range erase
+events leave the virtual counter state unchanged. A count at the representable
+32-bit maximum is retained rather than wrapping; this is a finite counter
+guard, not a model of physical flash lifetime.
+
+The native wear test compares 16,384 seeded transitions against an independent
+literal histogram scan, including tied minima, one-block geometries and
+invalid block indices. These tests cover bounded simulated events, not a
+machine-checked proof over arbitrary state or a physical device guarantee.

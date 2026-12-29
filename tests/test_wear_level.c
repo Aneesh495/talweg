@@ -13,6 +13,54 @@ extern uint32_t talweg_ats_wear_tracker_get_wear_delta(void *wt);
 extern bool talweg_ats_wear_tracker_needs_static_rebalance(void *wt);
 extern uint32_t talweg_ats_wear_tracker_find_cold_candidate(void *wt);
 
+/* Literal histogram scan, independent of the implementation's cached
+ * extrema. Every transition checks all counters, extrema, the first tie
+ * and the exact inclusive rebalance boundary. */
+static uint32_t rng = 0x6839b001u;
+static uint32_t next_sample(void) {
+    rng ^= rng << 13;
+    rng ^= rng >> 17;
+    rng ^= rng << 5;
+    return rng;
+}
+
+static void check_transitions(void) {
+    for (uint32_t scenario = 0; scenario < 128; ++scenario) {
+        uint32_t n = 1 + scenario % 33;
+        uint32_t threshold = scenario % 17;
+        uint32_t effective = threshold ? threshold : 32;
+        uint32_t counts[33] = {0};
+        void *wt = talweg_ats_wear_tracker_create(n, threshold);
+        assert(wt != NULL);
+        for (uint32_t step = 0; step < 128; ++step) {
+            /* Include out-of-range erases to verify that they change nothing. */
+            uint32_t block = next_sample() % (n + 2);
+            uint32_t expected = block < n ? ++counts[block] : 0;
+            assert(talweg_ats_wear_tracker_record_erase(wt, block) == expected);
+            uint32_t low = counts[0], high = counts[0], first = 0;
+            for (uint32_t i = 0; i < n; ++i) {
+                assert(talweg_ats_wear_tracker_get_erase_count(wt, i) == counts[i]);
+                if (counts[i] < low) { low = counts[i]; first = i; }
+                if (counts[i] > high) high = counts[i];
+            }
+            assert(talweg_ats_wear_tracker_get_erase_count(wt, n) == 0);
+            assert(talweg_ats_wear_tracker_get_min_erase(wt) == low);
+            assert(talweg_ats_wear_tracker_get_max_erase(wt) == high);
+            assert(talweg_ats_wear_tracker_get_wear_delta(wt) == high - low);
+            assert(talweg_ats_wear_tracker_needs_static_rebalance(wt) ==
+                   (high - low >= effective));
+            assert(talweg_ats_wear_tracker_find_cold_candidate(wt) == first);
+        }
+        talweg_ats_wear_tracker_destroy(wt);
+    }
+    assert(talweg_ats_wear_tracker_create(0, 5) == NULL);
+    assert(talweg_ats_wear_tracker_record_erase(NULL, 0) == 0);
+    assert(talweg_ats_wear_tracker_get_wear_delta(NULL) == 0);
+    assert(!talweg_ats_wear_tracker_needs_static_rebalance(NULL));
+    assert(talweg_ats_wear_tracker_find_cold_candidate(NULL) == TALWEG_INVALID_BLOCK);
+    puts("PASS: 16384 literal wear transitions across 128 virtual geometries.");
+}
+
 int main(void) {
     printf("=== Test: Wear Leveling Dual-Pool Engine ===\n");
 
@@ -61,6 +109,7 @@ int main(void) {
     assert(talweg_ats_wear_tracker_needs_static_rebalance(wt) == false);
 
     talweg_ats_wear_tracker_destroy(wt);
+    check_transitions();
     printf("PASS: All wear leveling engine tests passed.\n");
     return 0;
 }

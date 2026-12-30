@@ -13,6 +13,9 @@ extern uint32_t talweg_ats_wear_tracker_get_wear_delta(void *wt);
 extern bool talweg_ats_wear_tracker_needs_static_rebalance(void *wt);
 extern uint32_t talweg_ats_wear_tracker_find_cold_candidate(void *wt);
 
+extern uint32_t talweg_c_wear_get_min_count(void *);
+extern uint64_t talweg_c_wear_min_scan_visits(void *);
+
 /* Literal histogram scan, independent of the implementation's cached
  * extrema. Every transition checks all counters, extrema, the first tie
  * and the exact inclusive rebalance boundary. */
@@ -43,6 +46,10 @@ static void check_transitions(void) {
                 if (counts[i] < low) { low = counts[i]; first = i; }
                 if (counts[i] > high) high = counts[i];
             }
+            uint32_t multiplicity = 0;
+            for (uint32_t i = 0; i < n; ++i)
+                multiplicity += counts[i] == low;
+            assert(talweg_c_wear_get_min_count(wt) == multiplicity);
             assert(talweg_ats_wear_tracker_get_erase_count(wt, n) == 0);
             assert(talweg_ats_wear_tracker_get_min_erase(wt) == low);
             assert(talweg_ats_wear_tracker_get_max_erase(wt) == high);
@@ -59,6 +66,27 @@ static void check_transitions(void) {
     assert(!talweg_ats_wear_tracker_needs_static_rebalance(NULL));
     assert(talweg_ats_wear_tracker_find_cold_candidate(NULL) == TALWEG_INVALID_BLOCK);
     puts("PASS: 16384 literal wear transitions across 128 virtual scenarios.");
+}
+
+static void check_minimum_work(void) {
+    enum { N = 256, ROUNDS = 4 };
+    void *wt = talweg_ats_wear_tracker_create(N, 12);
+    assert(wt != NULL);
+    assert(talweg_c_wear_min_scan_visits(wt) == 0);
+    for (uint32_t round = 0; round < ROUNDS; ++round) {
+        for (uint32_t b = 0; b < N; ++b) {
+            assert(talweg_ats_wear_tracker_record_erase(wt, b) == round + 1);
+            assert(talweg_ats_wear_tracker_get_min_erase(wt) ==
+                   round + (b + 1 == N));
+            assert(talweg_c_wear_get_min_count(wt) ==
+                   (b + 1 == N ? N : N - b - 1));
+            assert(talweg_c_wear_min_scan_visits(wt) ==
+                   (uint64_t)N * (round + (b + 1 == N)));
+        }
+    }
+    printf("PASS: %u minimum-peer scan visits across %u virtual erases; literal policy unchanged.\n",
+           ROUNDS * N, ROUNDS * N);
+    talweg_ats_wear_tracker_destroy(wt);
 }
 
 int main(void) {
@@ -110,6 +138,7 @@ int main(void) {
 
     talweg_ats_wear_tracker_destroy(wt);
     check_transitions();
+    check_minimum_work();
     printf("PASS: All wear leveling engine tests passed.\n");
     return 0;
 }

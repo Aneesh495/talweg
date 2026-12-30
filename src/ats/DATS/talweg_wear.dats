@@ -20,6 +20,8 @@ typedef struct {
     uint32_t *erase_counts;
     uint32_t min_erase;
     uint32_t max_erase;
+    uint32_t min_count;
+    uint64_t min_scan_visits;
     uint64_t total_erases;
 } talweg_ats_wear_tracker_t;
 uint32_t talweg_c_wear_get_wear_delta(void *p);
@@ -35,6 +37,9 @@ extern fun talweg_c_wear_total (p: ptr): uint = "mac#talweg_c_wear_total"
 extern fun talweg_c_wear_threshold (p: ptr): uint = "mac#talweg_c_wear_threshold"
 extern fun talweg_c_wear_set_count (p: ptr, blk: uint, count: uint): void = "mac#talweg_c_wear_set_count"
 extern fun talweg_c_wear_set_min (p: ptr, count: uint): void = "mac#talweg_c_wear_set_min"
+extern fun talweg_c_wear_get_min_count (p: ptr): uint = "mac#talweg_c_wear_get_min_count"
+extern fun talweg_c_wear_set_min_count (p: ptr, count: uint): void = "mac#talweg_c_wear_set_min_count"
+extern fun talweg_c_wear_record_min_scan (p: ptr, visits: uint): void = "mac#talweg_c_wear_record_min_scan"
 extern fun talweg_c_wear_set_max (p: ptr, count: uint): void = "mac#talweg_c_wear_set_max"
 extern fun talweg_c_wear_get_erase_count (p: ptr, blk: uint): uint = "mac#talweg_c_wear_get_erase_count"
 extern fun talweg_c_wear_get_min_erase (p: ptr): uint = "mac#talweg_c_wear_get_min_erase"
@@ -59,12 +64,12 @@ implement wear_tracker_find_cold_candidate (wt) = wear_cold_raw (wt)
    Policy and selection are ATS; the C boundary only updates scalar storage. *)
 implement wear_record_raw (wt, blk) = let
   val total = talweg_c_wear_total (wt)
-  fun minimum (i: uint, best: uint): uint =
-    if i >= total then best
+  fun count_equal (i: uint, target: uint, acc: uint): uint =
+    if i >= total then acc
     else let
       val count = talweg_c_wear_get_erase_count (wt, i)
     in
-      minimum (i + 1U, if count < best then count else best)
+      count_equal (i + 1U, target, if count = target then acc + 1U else acc)
     end
 in
   if blk >= total then 0U
@@ -78,7 +83,21 @@ in
       val count = old + 1U
       val () = talweg_c_wear_set_count (wt, blk, count)
       val () = if count > hi then talweg_c_wear_set_max (wt, count) else ()
-      val () = if old = lo then talweg_c_wear_set_min (wt, minimum (0U, 4294967295U)) else ()
+      val () = if old = lo then let
+        val multiplicity = talweg_c_wear_get_min_count (wt)
+      in
+        if multiplicity > 1U then
+          talweg_c_wear_set_min_count (wt, multiplicity - 1U)
+        else let
+          (* The last old minimum advanced by exactly one. No other
+             block can be lower than the newly incremented count. *)
+          val peers = count_equal (0U, count, 0U)
+          val () = talweg_c_wear_record_min_scan (wt, total)
+          val () = talweg_c_wear_set_min (wt, count)
+        in
+          talweg_c_wear_set_min_count (wt, peers)
+        end
+      end else ()
     in
       count
     end
@@ -121,6 +140,8 @@ void *talweg_c_wear_create(uint32_t total, uint32_t thresh) {
     }
     wt->min_erase = 0;
     wt->max_erase = 0;
+    wt->min_count = total;
+    wt->min_scan_visits = 0;
     wt->total_erases = 0;
     return (void *)wt;
 }
@@ -151,6 +172,27 @@ void talweg_c_wear_set_count(void *p, uint32_t blk, uint32_t count) {
 
 void talweg_c_wear_set_min(void *p, uint32_t count) {
     ((talweg_ats_wear_tracker_t *)p)->min_erase = count;
+}
+
+uint32_t talweg_c_wear_get_min_count(void *p) {
+    talweg_ats_wear_tracker_t *wt = p;
+    return wt ? wt->min_count : 0;
+}
+
+void talweg_c_wear_set_min_count(void *p, uint32_t count) {
+    ((talweg_ats_wear_tracker_t *)p)->min_count = count;
+}
+
+void talweg_c_wear_record_min_scan(void *p, uint32_t visits) {
+    talweg_ats_wear_tracker_t *wt = p;
+    if (wt->min_scan_visits > UINT64_MAX - visits)
+        wt->min_scan_visits = UINT64_MAX;
+    else wt->min_scan_visits += visits;
+}
+
+uint64_t talweg_c_wear_min_scan_visits(void *p) {
+    talweg_ats_wear_tracker_t *wt = p;
+    return wt ? wt->min_scan_visits : 0;
 }
 
 void talweg_c_wear_set_max(void *p, uint32_t count) {
